@@ -560,15 +560,17 @@ function applyLang(){
 
 // ============ ENTER1 ============
 function uniq(arr,k){return [...new Set(arr.map(x=>L(x[k])).filter(Boolean))];}
+// 填充下拉：只放入 opts，若当前已选值仍在新选项中则保留，否则清空 —— 这是级联的关键
+function fillSel(sel,opts,ph){const v=sel.value;sel.innerHTML='<option value="">'+ph+'</option>'+opts.map(o=>'<option value="'+o+'">'+o+'</option>').join('');sel.value=opts.includes(v)?v:'';}
+// 级联筛选：选国家→类别只列该国存在的；选类别→产品只列该国该类存在的。避免出现"选了却查无数据"的组合，用户不必空试
 function initE1Filters(){
-  const cs=uniq(D1,'country'),cas=uniq(D1,'category'),ps=uniq(D1,'product');
-  const keep=(sel,val)=>{const v=sel.value;sel.innerHTML=['<option value="">'+(val===0?t('selCountry'):(val===1?t('selCat'):t('selProd')))+'</option>',...uniq(D1,val===0?'country':(val===1?'category':'product')).map(x=>'<option value="'+x+'">'+x+'</option>')].join('');sel.value=v;};
   const cSel=document.getElementById('countrySel'),caSel=document.getElementById('categorySel'),pSel=document.getElementById('productSel');
-  const cv=cSel.value,cav=caSel.value,pv=pSel.value;
-  cSel.innerHTML=['<option value="">'+t('selCountry')+'</option>',...cs.map(x=>'<option value="'+x+'">'+x+'</option>')].join('');
-  caSel.innerHTML=['<option value="">'+t('selCat')+'</option>',...cas.map(x=>'<option value="'+x+'">'+x+'</option>')].join('');
-  pSel.innerHTML=['<option value="">'+t('selProd')+'</option>',...ps.map(x=>'<option value="'+x+'">'+x+'</option>')].join('');
-  cSel.value=cv;caSel.value=cav;pSel.value=pv;
+  fillSel(cSel, uniq(D1,'country'), t('selCountry'));                                             // 国家：始终全量
+  const afterC = cSel.value ? D1.filter(i=>L(i.country)===cSel.value) : D1;
+  fillSel(caSel, uniq(afterC,'category'), t('selCat'));                                           // 类别：仅"已选国家"下的
+  const ca=caSel.value;
+  const afterCA = D1.filter(i=>(!cSel.value||L(i.country)===cSel.value)&&(!ca||L(i.category)===ca));
+  fillSel(pSel, uniq(afterCA,'product'), t('selProd'));                                           // 产品：仅"已选国家+类别"下的
 }
 function onE1Filter(){renderE1();}
 function getE1Filtered(){
